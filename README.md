@@ -1,0 +1,40 @@
+# DocxTemplatePopulator
+
+Console app that fills the plain-text content controls in a Word template from a JSON file, saves the populated .docx, and writes a PDF of it. The PDF is produced by code in this project (folder `Pdf/`); no LibreOffice, Word or PDF library is needed.
+
+## Usage
+
+    dotnet run -- <template.docx> <data.json> <output.docx> <output.pdf>
+
+    dotnet run -- Template.docx data.json Result.docx Result.pdf
+
+## Requirements
+
+- .NET 8 SDK (or change `TargetFramework` in the .csproj)
+- NuGet: only `DocumentFormat.OpenXml` (Open XML SDK), used to fill the content controls. The PDF code uses nothing beyond the .NET base class library.
+
+## How fields are matched
+
+Each content control is matched to a JSON key by its **Tag**, then by its **Title**. Matching is case-insensitive. Nested JSON is flattened: `customer.name`, `items[0].sku`. Numbers and booleans become text; null becomes empty; line breaks in values are kept.
+
+## How the PDF is made
+
+The populated .docx is read directly (ZIP + XML) and written as a PDF 1.7 file following ISO 32000-1:
+
+| Area | Implementation |
+|---|---|
+| File structure | Header, indirect objects, classic xref table, trailer with /ID, `startxref`, `%%EOF` (`PdfWriter.cs`) |
+| Streams | Page content and images compressed with FlateDecode |
+| Fonts | The 14 standard Type 1 fonts with WinAnsiEncoding and Adobe core AFM widths (`PdfFonts.cs`). Nothing is embedded |
+| Text | Word fonts are mapped to Helvetica (sans), Times (serif) or Courier (monospace) |
+| Images | JPEG passed through (DCTDecode); PNG decoded, with alpha as an /SMask |
+| Layout | Styles with inheritance, numbering and bullets, paragraph spacing/indents/alignment/justify, tab stops with leaders, tables (column widths, merged cells, shading, borders, repeating header rows), headers and footers, PAGE / NUMPAGES fields, page and section breaks, page size and margins |
+
+## Limitations
+
+- Not compiled or run when this was written (no .NET SDK was available), so expect a possible compile error or two on first build.
+- Fonts are the standard 14, so the PDF will not match Word's font shapes exactly and text outside Windows-1252 (Greek, Cyrillic, CJK, etc.) becomes `?`. Embedding TrueType fonts is the next step if you need that.
+- Floating pictures and text boxes are placed inline or skipped; shapes, charts, footnotes and table-style conditional formatting (banded rows) are not drawn.
+- Interlaced PNGs are skipped. Right-to-left text is not shaped.
+- A table row is never split across pages.
+- Output will not be pixel-identical to Word's own PDF export.
