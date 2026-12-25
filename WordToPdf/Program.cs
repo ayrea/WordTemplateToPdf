@@ -283,6 +283,11 @@ internal static class Program
             p.ParagraphId = null;
             p.TextId = null;
         }
+        foreach (var tr in clone.Descendants<TableRow>())
+        {
+            tr.ParagraphId = null;
+            tr.TextId = null;
+        }
 
         foreach (var b in clone.Descendants<BookmarkStart>().ToList()) b.Remove();
         foreach (var b in clone.Descendants<BookmarkEnd>().ToList()) b.Remove();

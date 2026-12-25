@@ -14,5 +14,23 @@
       "SectionHeading": "Heading 3",
       "SectionDetail": "Detail 3"
     }
+  ],
+  "TableRows": [
+    {
+      "LeftCol": "LeftRow1",
+      "RightCol": "RightRow1"
+    },
+    {
+      "LeftCol": "LeftRow2",
+      "RightCol": "RightRow2"
+    },
+    {
+      "LeftCol": "LeftRow3",
+      "RightCol": "RightRow3"
+    },
+    {
+      "LeftCol": "LeftRow4",
+      "RightCol": "RightRow4"
+    }
   ]
 }

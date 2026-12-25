@@ -217,6 +217,31 @@ internal static class PdfFonts
     }
 
     /// <summary>Classifies a Word font name into one of the three standard families.</summary>
+    /// <summary>
+    /// Ascent and descent of a Word font as fractions of the font size, taken from the font's
+    /// OS/2 win metrics (plus hhea line gap where Word adds it). Word sizes a single-spaced line
+    /// as ascent + descent, so using the real font's values keeps PDF line heights close to Word's
+    /// even though the text is drawn with a standard-14 substitute.
+    /// </summary>
+    public static (double Ascent, double Descent) LineMetrics(string? name)
+    {
+        string n = (name ?? "").Trim().ToLower(CultureInfo.InvariantCulture);
+        return n switch
+        {
+            _ when n.StartsWith("calibri") => (0.952, 0.269),           // 1.221
+            _ when n.StartsWith("aptos") => (0.939, 0.271),             // 1.210
+            _ when n.StartsWith("cambria") => (0.950, 0.222),           // 1.172
+            _ when n.StartsWith("arial") || n.StartsWith("helvetica") => (0.938, 0.212), // 1.150
+            _ when n.StartsWith("times") => (0.933, 0.216),             // 1.149
+            _ when n.StartsWith("courier") => (0.833, 0.300),           // 1.133
+            _ when n.StartsWith("segoe ui") => (1.079, 0.251),          // 1.330
+            _ when n.StartsWith("verdana") || n.StartsWith("tahoma") => (1.005, 0.210), // 1.215
+            _ when n.StartsWith("georgia") => (0.917, 0.219),           // 1.136
+            _ when n.StartsWith("consolas") => (0.743, 0.257 + 0.171),  // 1.171
+            _ => (0.93, 0.22)                                           // previous generic value
+        };
+    }
+
     public static FontFamilyKind Classify(string? name)
     {
         if (string.IsNullOrWhiteSpace(name)) return FontFamilyKind.Sans;

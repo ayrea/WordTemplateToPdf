@@ -337,15 +337,26 @@ internal sealed class DocxStyleSheet
         return stack;
     }
 
-    /// <summary>Paragraph and run formatting contributed by defaults and a paragraph style.</summary>
-    public (ParaFmt Para, RunFmt Run) ResolveParagraph(string? styleId)
+    /// <summary>The table style used by a table: its w:tblStyle, or the document's default table style.</summary>
+    public string? EffectiveTableStyle(string? tblStyleId) => tblStyleId ?? _defaultTableStyle;
+
+    /// <summary>
+    /// Paragraph and run formatting contributed by defaults, the enclosing table's style (when the
+    /// paragraph is in a table) and the paragraph style, applied in that order (ECMA-376 §17.7.2).
+    /// </summary>
+    public (ParaFmt Para, RunFmt Run) ResolveParagraph(string? styleId, string? tableStyleId = null)
     {
         styleId ??= _defaultParaStyle;
-        string key = styleId ?? "";
+        string key = (styleId ?? "") + "\u0001" + (tableStyleId ?? "");
         if (_paraCache.TryGetValue(key, out var cached)) return (cached.Item1.Clone(), cached.Item2.Clone());
 
         var p = _defPara.Clone();
         var r = _defRun.Clone();
+        foreach (var s in Chain(tableStyleId))
+        {
+            p.Overlay(s.P);
+            r.Overlay(s.R);
+        }
         foreach (var s in Chain(styleId))
         {
             p.Overlay(s.P);

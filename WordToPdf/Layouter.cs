@@ -50,6 +50,9 @@ internal sealed class LayoutEnv
     public int PageNumber { get; set; } = 1;
     public int TotalPages { get; set; } = 1;
 
+    /// <summary>Style of the table whose cell is being laid out (null outside tables).</summary>
+    public string? TableStyleId { get; set; }
+
     public LayoutEnv(DocContext doc, Dictionary<string, PackageRel> rels)
     {
         Doc = doc;
@@ -115,9 +118,13 @@ internal static class Layouter
         public bool Skipping => Fields.Any(f => f.Skip);
     }
 
-    public static TextStyle MakeStyle(RunFmt f) => new(
-        PdfFonts.Classify(f.Font), f.Bold == true, f.Italic == true, f.Underline == true, f.Strike == true,
-        f.Size ?? 10, f.Color, f.Highlight, f.Rise ?? 0);
+    public static TextStyle MakeStyle(RunFmt f)
+    {
+        var (asc, desc) = PdfFonts.LineMetrics(f.Font);
+        return new(
+            PdfFonts.Classify(f.Font), f.Bold == true, f.Italic == true, f.Underline == true, f.Strike == true,
+            f.Size ?? 10, f.Color, f.Highlight, f.Rise ?? 0, asc, desc);
+    }
 
     public static ParaItem BuildParagraph(LayoutEnv env, XElement p, double width)
     {
@@ -126,7 +133,7 @@ internal static class Layouter
 
         var pPr = p.Child("pPr");
         string? styleId = pPr.Child("pStyle").Attr("val");
-        var (fmt, baseRun) = doc.Styles.ResolveParagraph(styleId);
+        var (fmt, baseRun) = doc.Styles.ResolveParagraph(styleId, env.TableStyleId);
         var direct = ParaFmt.Parse(pPr, theme);
 
         // Numbering: level formatting sits between the style and the paragraph's direct formatting.
@@ -174,6 +181,7 @@ internal static class Layouter
         }
 
         double markSize = fmt.MarkRun?.Size ?? baseRun.Size ?? 10;
+        var (markAsc, markDesc) = PdfFonts.LineMetrics(fmt.MarkRun?.Font ?? baseRun.Font);
 
         var lp = new LineParams
         {
@@ -185,6 +193,8 @@ internal static class Layouter
             Tabs = fmt.Tabs ?? new List<TabStop>(),
             DefaultTab = doc.DefaultTab,
             MarkSize = markSize,
+            MarkAscent = markAsc,
+            MarkDescent = markDesc,
             LineRule = fmt.LineRule ?? "auto",
             LineVal = fmt.LineVal ?? 240
         };
@@ -430,6 +440,7 @@ internal static class Layouter
     private sealed class LineParams
     {
         public double Width, IndL, IndR, IndF, DefaultTab, MarkSize, LineVal;
+        public double MarkAscent = 0.93, MarkDescent = 0.22;
         public string Jc = "left", LineRule = "auto";
         public List<TabStop> Tabs = new();
     }
@@ -629,17 +640,23 @@ internal static class Layouter
 
     private static LineBox MakeLine(List<Placed> items, LineParams lp, bool pageBreak)
     {
-        double maxText = 0, maxImg = 0;
+        // Ascent/descent use each run's Word font metrics, so a single line matches Word's height.
+        double textAsc = 0, textDesc = 0, maxImg = 0;
         foreach (var p in items)
         {
             if (p.Tok.Kind == TokKind.Image) maxImg = Math.Max(maxImg, p.Tok.ImgH);
-            else if (p.Tok.Style != null) maxText = Math.Max(maxText, p.Tok.Style.Size);
+            else if (p.Tok.Style is { } s)
+            {
+                textAsc = Math.Max(textAsc, s.Size * s.Ascent);
+                textDesc = Math.Max(textDesc, s.Size * s.Descent);
+            }
         }
 
-        if (maxText == 0 && maxImg == 0) maxText = lp.MarkSize;
+        if (textAsc == 0 && maxImg == 0) textAsc = lp.MarkSize * lp.MarkAscent;
+        if (textDesc == 0) textDesc = lp.MarkSize * lp.MarkDescent;
 
-        double asc = Math.Max(maxText * 0.93, maxImg);
-        double desc = (maxText > 0 ? maxText : lp.MarkSize) * 0.22;
+        double asc = Math.Max(textAsc, maxImg);
+        double desc = textDesc;
         double natural = asc + desc;
 
         double height, baseline;
@@ -664,25 +681,28 @@ internal static class Layouter
 
     // ---------------------------------------------------------------------- tables
 
-    private static IEnumerable<XElement> TableRows(XElement tbl)
-    {
-        foreach (var e in tbl.Elements())
-        {
-            if (e.Name == W.w + "tr") yield return e;
-            else if (e.Name == W.w + "sdt")
-                foreach (var tr in e.Child("sdtContent")?.Elements(W.w + "tr") ?? Enumerable.Empty<XElement>())
-                    yield return tr;
-        }
-    }
+    private static IEnumerable<XElement> TableRows(XElement tbl) => Unwrap(tbl, "tr");
 
-    private static IEnumerable<XElement> RowCells(XElement tr)
+    private static IEnumerable<XElement> RowCells(XElement tr) => Unwrap(tr, "tc");
+
+    /// <summary>
+    /// Child elements named <paramref name="localName"/>, looking through any depth of content
+    /// controls (w:sdt/w:sdtContent) and custom XML wrappers. Repeating sections nest rows two
+    /// levels deep: section sdt → item sdt → w:tr.
+    /// </summary>
+    private static IEnumerable<XElement> Unwrap(XElement parent, string localName)
     {
-        foreach (var e in tr.Elements())
+        foreach (var e in parent.Elements())
         {
-            if (e.Name == W.w + "tc") yield return e;
+            if (e.Name == W.w + localName) yield return e;
             else if (e.Name == W.w + "sdt")
-                foreach (var tc in e.Child("sdtContent")?.Elements(W.w + "tc") ?? Enumerable.Empty<XElement>())
-                    yield return tc;
+            {
+                var content = e.Child("sdtContent");
+                if (content != null)
+                    foreach (var x in Unwrap(content, localName)) yield return x;
+            }
+            else if (e.Name == W.w + "customXml")
+                foreach (var x in Unwrap(e, localName)) yield return x;
         }
     }
 
@@ -793,7 +813,17 @@ internal static class Layouter
                 if (!cell.IsMergeContinuation)
                 {
                     double inner = Math.Max(5, cell.Width - cell.MarginL - cell.MarginR);
-                    cell.Items = BuildBlocks(env, tc.Elements().Where(x => x.Name != W.w + "tcPr"), inner);
+                    // Cell paragraphs pick up the table style's pPr/rPr (restored for nested tables).
+                    string? outerTableStyle = env.TableStyleId;
+                    env.TableStyleId = styles.EffectiveTableStyle(tblPr.Child("tblStyle").Attr("val"));
+                    try
+                    {
+                        cell.Items = BuildBlocks(env, tc.Elements().Where(x => x.Name != W.w + "tcPr"), inner);
+                    }
+                    finally
+                    {
+                        env.TableStyleId = outerTableStyle;
+                    }
                     cell.ContentHeight = cell.Items.Sum(it => it.Height);
                 }
 
@@ -835,6 +865,13 @@ internal static class Layouter
                     cell.Borders["top"] = Get(tblBorders, topEdge ? "top" : "insideH");
                 if (!cell.Borders.ContainsKey("bottom"))
                     cell.Borders["bottom"] = Get(tblBorders, bottomEdge ? "bottom" : "insideH");
+
+                // Word counts horizontal border widths in the row height (collapsed borders: each
+                // row owns its top border, the last row also its bottom one). Folding them into the
+                // cell margins grows the row and moves the text clear of the line, as Word does.
+                if (cell.Borders.GetValueOrDefault("top") is { None: false } top) cell.MarginT += top.Width;
+                if (bottomEdge && cell.Borders.GetValueOrDefault("bottom") is { None: false } bottom)
+                    cell.MarginB += bottom.Width;
             }
 
         // Row heights.

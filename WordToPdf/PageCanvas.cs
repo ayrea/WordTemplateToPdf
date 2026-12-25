@@ -6,7 +6,8 @@ namespace WordToPdf.Pdf;
 /// <summary>Resolved character formatting used for measuring and drawing text.</summary>
 internal sealed record TextStyle(
     FontFamilyKind Kind, bool Bold, bool Italic, bool Underline, bool Strike,
-    double Size, string? Color, string? Highlight, int Rise)
+    double Size, string? Color, string? Highlight, int Rise,
+    double Ascent = 0.93, double Descent = 0.22) // line metrics of the Word font, as fractions of Size
 {
     /// <summary>Superscript and subscript text is drawn at a reduced size.</summary>
     public double EffectiveSize => Rise != 0 ? Size * 0.65 : Size;
