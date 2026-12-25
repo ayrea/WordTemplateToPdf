@@ -1,6 +1,6 @@
 using System.Xml.Linq;
 
-namespace WordToPdf.Pdf;
+namespace DocxToPdf;
 
 /// <summary>Page geometry and header/footer references of one Word section (w:sectPr).</summary>
 internal sealed class PageSetup

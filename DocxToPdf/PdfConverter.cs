@@ -1,13 +1,13 @@
 using System.Xml.Linq;
 
-namespace WordToPdf.Pdf;
+namespace DocxToPdf;
 
 /// <summary>
 /// Converts a .docx file to a PDF 1.7 (ISO 32000-1) file without any external libraries or programs.
 /// The Word document is read with System.IO.Compression and System.Xml.Linq, laid out into pages, and
 /// written with <see cref="PdfWriter"/> using the 14 standard PDF fonts.
 /// </summary>
-internal static class DocxToPdf
+public static class PdfConverter
 {
     public static void Convert(string docxPath, string pdfPath)
     {
@@ -137,7 +137,7 @@ internal static class DocxToPdf
 
         string title = Path.GetFileNameWithoutExtension(docxPath);
         w.Set(infoId,
-            $"<< /Title {PdfWriter.TextString(title)} /Producer (WordToPdf) /CreationDate {PdfWriter.DateString(DateTimeOffset.UtcNow)} >>");
+            $"<< /Title {PdfWriter.TextString(title)} /Producer (DocxToPdf) /CreationDate {PdfWriter.DateString(DateTimeOffset.UtcNow)} >>");
 
         string? dir = Path.GetDirectoryName(Path.GetFullPath(pdfPath));
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);

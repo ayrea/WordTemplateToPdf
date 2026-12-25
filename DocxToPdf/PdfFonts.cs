@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace WordToPdf.Pdf;
+namespace DocxToPdf;
 
 internal enum FontFamilyKind { Sans, Serif, Mono }
 

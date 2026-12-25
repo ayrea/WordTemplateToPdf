@@ -2,7 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Xml.Linq;
 
-namespace WordToPdf.Pdf;
+namespace DocxToPdf;
 
 /// <summary>WordprocessingML namespaces and small XML helpers.</summary>
 internal static class W

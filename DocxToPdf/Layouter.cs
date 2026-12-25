@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Xml.Linq;
 
-namespace WordToPdf.Pdf;
+namespace DocxToPdf;
 
 /// <summary>Document-wide state shared by all parts: styles, numbering, images and PDF resources.</summary>
 internal sealed class DocContext

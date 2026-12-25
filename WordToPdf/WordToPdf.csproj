@@ -2,15 +2,12 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <!-- Change to net9.0 / net10.0 if that is the SDK you have installed -->
-    <TargetFramework>net11.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>WordToPdf</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="DocumentFormat.OpenXml" Version="3.*" />
+    <ProjectReference Include="..\WordTemplatePopulator\WordTemplatePopulator.csproj" />
+    <ProjectReference Include="..\DocxToPdf\DocxToPdf.csproj" />
   </ItemGroup>
 
 </Project>

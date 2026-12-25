@@ -1,4 +1,4 @@
-namespace WordToPdf.Pdf;
+namespace DocxToPdf;
 
 internal enum TokKind { Text, Space, Tab, Break, PageBreak, Image }
 

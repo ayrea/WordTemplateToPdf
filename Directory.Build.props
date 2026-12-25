@@ -1,0 +1,10 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- Change to net9.0 / net10.0 if that is the SDK you have installed -->
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+</Project>

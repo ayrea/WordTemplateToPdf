@@ -1,7 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 
-namespace WordToPdf.Pdf;
+namespace DocxToPdf;
 
 /// <summary>An image prepared for embedding as a PDF image XObject (ISO 32000-1, 8.9).</summary>
 internal sealed class PdfImage

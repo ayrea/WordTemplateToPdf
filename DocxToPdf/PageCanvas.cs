@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace WordToPdf.Pdf;
+namespace DocxToPdf;
 
 /// <summary>Resolved character formatting used for measuring and drawing text.</summary>
 internal sealed record TextStyle(

@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Xml.Linq;
 
-namespace WordToPdf.Pdf;
+namespace DocxToPdf;
 
 internal sealed record TabStop(double Pos, string Align, string Leader);
 

@@ -1,3 +1,5 @@
 <Solution>
+  <Project Path="DocxToPdf/DocxToPdf.csproj" />
+  <Project Path="WordTemplatePopulator/WordTemplatePopulator.csproj" />
   <Project Path="WordToPdf/WordToPdf.csproj" />
 </Solution>

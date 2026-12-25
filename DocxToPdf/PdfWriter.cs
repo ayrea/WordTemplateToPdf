@@ -3,7 +3,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace WordToPdf.Pdf;
+namespace DocxToPdf;
 
 /// <summary>
 /// Minimal PDF 1.7 (ISO 32000-1) file writer: indirect objects, FlateDecode streams,
