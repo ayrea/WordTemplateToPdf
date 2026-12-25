@@ -1,4 +1,18 @@
 {
   "Surname": "Smith",
-  "GivenNames": "John"
+  "GivenNames": "John Tom",
+  "SectionItems": [
+    {
+      "SectionHeading": "Heading 1",
+      "SectionDetail": "Detail 1"
+    },
+    {
+      "SectionHeading": "Heading 2",
+      "SectionDetail": "Detail 2"
+    },
+    {
+      "SectionHeading": "Heading 3",
+      "SectionDetail": "Detail 3"
+    }
+  ]
 }

@@ -17,6 +17,16 @@ Console app that fills the plain-text content controls in a Word template from a
 
 Each content control is matched to a JSON key by its **Tag**, then by its **Title**. Matching is case-insensitive. Nested JSON is flattened: `customer.name`, `items[0].sku`. Numbers and booleans become text; null becomes empty; line breaks in values are kept.
 
+### Arrays (repeating sections)
+
+To repeat content for each item of a JSON array, put a **Repeating Section** content control in the template (Developer tab) and give it the array's name as its Tag or Title, e.g. `SectionItems`. Inside it, add content controls tagged with the item's property names, e.g. `SectionHeading` and `SectionDetail`.
+
+    { "SectionItems": [ { "SectionHeading": "Heading 1", "SectionDetail": "Detail 1" }, ... ] }
+
+- The first repeating item is copied once per array element, and its controls are filled from that element's properties.
+- An empty array removes the section. A missing key leaves the section unchanged and prints a warning.
+- Repeating sections can be nested; an inner section is matched against an array inside the current item.
+
 ## How the PDF is made
 
 The populated .docx is read directly (ZIP + XML) and written as a PDF 1.7 file following ISO 32000-1:
