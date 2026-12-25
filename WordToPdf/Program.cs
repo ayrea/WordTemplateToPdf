@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
@@ -38,7 +39,7 @@ internal static class Program
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"ERROR: {ex.Message}");
+            Console.Error.WriteLine($"ERROR: {ForConsole(ex.Message)}");
             return 2;
         }
     }
@@ -56,7 +57,10 @@ internal static class Program
         using var doc = JsonDocument.Parse(stream, new JsonDocumentOptions
         {
             AllowTrailingCommas = true,
-            CommentHandling = JsonCommentHandling.Skip
+            CommentHandling = JsonCommentHandling.Skip,
+            // Reject duplicate keys: otherwise flattening (last wins) and repeating sections
+            // (first wins) could silently pick different values for the same field.
+            AllowDuplicateProperties = false
         });
 
         var root = doc.RootElement.Clone(); // outlives the JsonDocument
@@ -84,7 +88,7 @@ internal static class Program
                     Flatten(item, $"{prefix}[{i++}]", result);
                 break;
             case JsonValueKind.String:
-                result[prefix] = el.GetString() ?? "";
+                result[prefix] = ToLiteralText(GetStringLenient(el));
                 break;
             case JsonValueKind.Number:
                 result[prefix] = el.GetRawText(); // keeps number exactly as written
@@ -99,6 +103,99 @@ internal static class Program
                 result[prefix] = "";
                 break;
         }
+    }
+
+    /// <summary>
+    /// Reads a JSON string. A string holding an unpaired surrogate escape (e.g. "\ud800") cannot be
+    /// decoded as UTF-16, so it is decoded from its raw UTF-8 bytes instead, which turns the
+    /// unpaired surrogate into U+FFFD rather than stopping the whole run.
+    /// </summary>
+    private static string GetStringLenient(JsonElement el)
+    {
+        try
+        {
+            return el.GetString() ?? "";
+        }
+        catch (InvalidOperationException)
+        {
+            var raw = el.GetRawText(); // still escaped, with its quotes
+            var sb = new StringBuilder();
+            for (int i = 1; i < raw.Length - 1; i++)
+            {
+                char c = raw[i];
+                if (c != '\\') { sb.Append(c); continue; }
+                char e = raw[++i];
+                switch (e)
+                {
+                    case 'n': sb.Append('\n'); break;
+                    case 'r': sb.Append('\r'); break;
+                    case 't': sb.Append('\t'); break;
+                    case 'b': sb.Append('\b'); break;
+                    case 'f': sb.Append('\f'); break;
+                    case 'u':
+                        sb.Append((char)Convert.ToInt32(raw.Substring(i + 1, 4), 16));
+                        i += 4;
+                        break;
+                    default: sb.Append(e); break; // \" \\ \/
+                }
+            }
+            return sb.ToString(); // unpaired surrogates are replaced in ToLiteralText
+        }
+    }
+
+    /// <summary>
+    /// Makes a JSON value safe to place in the document as plain, literal text:
+    /// <list type="bullet">
+    /// <item>removes characters that XML 1.0 forbids (NUL and other C0 controls except tab/CR/LF,
+    /// U+FFFE/U+FFFF), which would otherwise make saving the .docx fail;</item>
+    /// <item>removes C1 controls (U+0080-U+009F), which have no visible meaning in a document;</item>
+    /// <item>replaces unpaired surrogates with U+FFFD;</item>
+    /// <item>removes Unicode bidi embedding/override/isolate controls (U+202A-U+202E, U+2066-U+2069),
+    /// which Word honours and which could make displayed text read differently from the stored
+    /// text ("Trojan Source" style spoofing);</item>
+    /// <item>turns U+2028/U+2029 (line/paragraph separator) into a line break.</item>
+    /// </list>
+    /// Markup-like content (XML, field codes, PDF operators, "{ PAGE }", etc.) needs no treatment here:
+    /// it is written as a text node by the Open XML SDK, which escapes it, and the PDF writer escapes
+    /// it again as a PDF string, so it is always shown exactly as typed.
+    /// </summary>
+    internal static string ToLiteralText(string s)
+    {
+        var sb = new StringBuilder(s.Length);
+        for (int i = 0; i < s.Length; i++)
+        {
+            char c = s[i];
+            if (char.IsHighSurrogate(c) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1]))
+            {
+                sb.Append(c).Append(s[++i]);
+                continue;
+            }
+            if (char.IsSurrogate(c)) { sb.Append('\uFFFD'); continue; }
+            if (c is '\t' or '\n' or '\r') { sb.Append(c); continue; }
+            if (c is '\u2028' or '\u2029') { sb.Append('\n'); continue; }
+            if (c < '\u0020' || c is >= '\u007F' and <= '\u009F' || c is '\uFFFE' or '\uFFFF') continue;
+            if (c is >= '\u202A' and <= '\u202E' || c is >= '\u2066' and <= '\u2069') continue;
+            sb.Append(c);
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Makes text from the JSON or the template safe to write to the console: control characters
+    /// (including ESC, which starts terminal escape sequences) are shown as \uXXXX instead of being
+    /// sent to the terminal, where they could change its title, colours or contents.
+    /// </summary>
+    private static string ForConsole(string s)
+    {
+        var sb = new StringBuilder(s.Length);
+        foreach (char c in s)
+        {
+            if (char.IsControl(c) || char.IsSurrogate(c) || c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069')
+                sb.Append("\\u").Append(((int)c).ToString("X4"));
+            else
+                sb.Append(c);
+        }
+        return sb.ToString();
     }
 
     // ---------------------------------------------------------------- Word
@@ -142,10 +239,10 @@ internal static class Program
         Console.WriteLine($"Replaced {replaced} content control(s); created {repeated} repeated item(s).");
 
         foreach (var name in unmatched.Distinct(StringComparer.OrdinalIgnoreCase))
-            Console.WriteLine($"  WARNING: no JSON value for field '{name}' (left unchanged)");
+            Console.WriteLine($"  WARNING: no JSON value for field '{ForConsole(name)}' (left unchanged)");
 
         foreach (var key in data.Keys.Where(k => !used.Contains(k)))
-            Console.WriteLine($"  NOTE: JSON value '{key}' was not used by any field");
+            Console.WriteLine($"  NOTE: JSON value '{ForConsole(key)}' was not used by any field");
     }
 
     // ---------------------------------------------------------------- Repeating sections
@@ -228,7 +325,7 @@ internal static class Program
             var items = content?.Elements<SdtElement>().Where(IsRepeatingItem).ToList() ?? [];
             if (items.Count == 0)
             {
-                Console.WriteLine($"  WARNING: repeating section '{fullKey}' has no repeating item (left unchanged)");
+                Console.WriteLine($"  WARNING: repeating section '{ForConsole(fullKey)}' has no repeating item (left unchanged)");
                 continue;
             }
 

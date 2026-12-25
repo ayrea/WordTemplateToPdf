@@ -17,6 +17,8 @@ Console app that fills the plain-text content controls in a Word template from a
 
 Each content control is matched to a JSON key by its **Tag**, then by its **Title**. Matching is case-insensitive. Nested JSON is flattened: `customer.name`, `items[0].sku`. Numbers and booleans become text; null becomes empty; line breaks in values are kept.
 
+Values are always inserted as literal text: XML, field codes, PDF operators and the like appear exactly as typed and are never interpreted. Control characters (other than tab and line breaks) and Unicode bidi override characters are removed, unpaired surrogates become U+FFFD, and a JSON file with duplicate keys is rejected. JSON keys printed to the console have control characters shown as `\uXXXX`.
+
 ### Arrays (repeating sections)
 
 To repeat content for each item of a JSON array, put a **Repeating Section** content control in the template (Developer tab) and give it the array's name as its Tag or Title, e.g. `SectionItems`. Inside it, add content controls tagged with the item's property names, e.g. `SectionHeading` and `SectionDetail`.
